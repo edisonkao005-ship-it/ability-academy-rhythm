@@ -15,8 +15,57 @@ let fadeFrame = 0;
 let musicGoal = null;
 menuTheme.volume = 0;
 
+const selectSoundToggle = document.querySelector('#selectSound');
+const selectionCues = [
+  {tones:[784,988], wave:'sine', decay:.20, gap:.056},
+  {tones:[330,247], wave:'triangle', decay:.13, gap:.065},
+  {tones:[587,880,1175], wave:'sine', decay:.24, gap:.044},
+  {tones:[440,659,880], wave:'square', decay:.08, gap:.047}
+];
+let selectionAudioOn = true, selectionSerial = 0, activeCue;
+try { selectionAudioOn = localStorage.getItem('academy-selection-audio') !== 'off'; } catch {}
+function stopSelectionCue(){
+  selectionSerial++;
+  if(!activeCue)return;
+  const bus=activeCue;
+  activeCue=null;
+  bus.gain.cancelScheduledValues(sound.currentTime);
+  bus.gain.setTargetAtTime(0,sound.currentTime,.005);
+}
+async function playSelectionCue(index){
+  stopSelectionCue();
+  if(!selectionAudioOn||mode!=='menu'||document.hidden)return;
+  const serial=selectionSerial;
+  try{
+    sound??=new (window.AudioContext||window.webkitAudioContext)();
+    if(sound.state!=='running')await sound.resume();
+    if(serial!==selectionSerial||mode!=='menu'||document.hidden)return;
+    const cue=selectionCues[index],bus=sound.createGain();
+    bus.connect(sound.destination);activeCue=bus;
+    cue.tones.forEach((hz,i)=>{
+      const start=sound.currentTime+.008+cue.gap*i;
+      const osc=sound.createOscillator(),env=sound.createGain();
+      osc.type=cue.wave;osc.frequency.value=hz;
+      env.gain.setValueAtTime(.0001,start);
+      env.gain.exponentialRampToValueAtTime(cue.wave==='square'?.035:.12,start+.007);
+      env.gain.exponentialRampToValueAtTime(.0001,start+cue.decay);
+      osc.connect(env).connect(bus);osc.start(start);osc.stop(start+cue.decay+.01);
+      osc.onended=()=>{osc.disconnect();env.disconnect();if(i===cue.tones.length-1){bus.disconnect();if(activeCue===bus)activeCue=null}};
+    });
+  }catch{}
+}
+selectSoundToggle.onclick=()=>{
+  selectionAudioOn=!selectionAudioOn;
+  try{localStorage.setItem('academy-selection-audio',selectionAudioOn?'on':'off')}catch{}
+  syncMenuMusic();
+  if(selectionAudioOn)playSelectionCue(c);else stopSelectionCue();
+};
 function syncMenuMusic() {
   const inMenu = ['menu', 'catalog', 'setup'].includes(mode);
+  selectSoundToggle.hidden = mode!=='menu' || !$('#shade').hidden;
+  selectSoundToggle.setAttribute('aria-pressed',String(selectionAudioOn));
+  selectSoundToggle.textContent=selectionAudioOn?'音效 開':'音效 關';
+  if(!inMenu || document.hidden)stopSelectionCue();
   musicToggle.hidden = !inMenu;
   musicToggle.setAttribute('aria-pressed', String(musicEnabled));
   musicToggle.textContent = musicEnabled ? '♫ 配樂 開' : '♫ 配樂 關';
@@ -97,10 +146,10 @@ function menuArt(){
 }
 function button(text,x,y,w,h,click,visible=false,down=false){const b=document.createElement('button');b.className='hot'+(visible?' small':'');b.setAttribute('aria-label',text);if(visible)b.textContent=text;Object.assign(b.style,{left:x/15.36+'%',top:y/8.64+'%',width:w/15.36+'%',height:h/8.64+'%'});if(down){b.onpointerdown=e=>{e.preventDefault();click()};b.onclick=e=>{if(e.detail===0)click()}}else b.onclick=click;$('#controls').append(b)}
 function resetControls(){ $('#controls').replaceChildren() }
-function modal(title,content,actions){syncMenuMusic();$('#controls').inert=true;$('#shade').hidden=false;$('#heading').textContent=title;$('#body').innerHTML=content;$('#actions').replaceChildren();actions.forEach(([s,fn],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;if(i===actions.length-1)b.className='primary';$('#actions').append(b)});$('#actions button:last-child')?.focus({preventScroll:true})}
-function hide(){syncMenuMusic(); $('#shade').hidden=true;$('#controls').inert=false }
-function menu(){request++;audio.pause();cancelAnimationFrame(raf);mode='menu';hide();menuArt();resetControls();names.forEach((n,i)=>button(n,84+i*341,140,335,385,()=>select(i)));button('上一位',0,282,81,145,()=>select((c+3)%4));button('下一位',1453,282,83,145,()=>select((c+1)%4));button('返回曲目',15,726,218,121,songs);button('角色詳細',242,726,220,121,()=>gallery('view'));button('確認選擇',475,712,530,139,songs);button('服裝切換',1027,726,235,121,wardrobe);button('表情預覽',1269,726,259,121,()=>gallery('face'));select(c)}
-function select(i){c=i;menuArt();document.querySelectorAll('#controls button').forEach((b,j)=>{if(j<4)b.setAttribute('aria-pressed',String(j===c))})}
+function modal(title,content,actions){$('#controls').inert=true;$('#shade').hidden=false;syncMenuMusic();$('#heading').textContent=title;$('#body').innerHTML=content;$('#actions').replaceChildren();actions.forEach(([s,fn],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;if(i===actions.length-1)b.className='primary';$('#actions').append(b)});$('#actions button:last-child')?.focus({preventScroll:true})}
+function hide(){$('#shade').hidden=true;syncMenuMusic();$('#controls').inert=false }
+function menu(){request++;audio.pause();cancelAnimationFrame(raf);mode='menu';hide();menuArt();resetControls();names.forEach((n,i)=>button(n,84+i*341,140,335,385,()=>select(i)));button('上一位',0,282,81,145,()=>select((c+3)%4));button('下一位',1453,282,83,145,()=>select((c+1)%4));button('返回曲目',15,726,218,121,songs);button('角色詳細',242,726,220,121,()=>gallery('view'));button('確認選擇',475,712,530,139,songs);button('服裝切換',1027,726,235,121,wardrobe);button('表情預覽',1269,726,259,121,()=>gallery('face'));select(c,false)}
+function select(i,audible=true){c=i;if(audible)playSelectionCue(i);menuArt();document.querySelectorAll('#controls button').forEach((b,j)=>{if(j<4)b.setAttribute('aria-pressed',String(j===c))})}
 function gallery(type){modal(names[c]+'・'+(type==='face'?'表情預覽':'角色詳細'),'<div class="strip"></div><p>'+bios[c]+'</p>',[['返回選角',menu]]);let count=type==='face'?4:3;for(let i=0;i<count;i++){let el=document.createElement('canvas'),box=tile(c,type,i);el.width=box[2];el.height=box[3]+45;const p=el.getContext('2d');p.drawImage(sheet(c),...box,0,0,box[2],box[3]);p.textAlign='center';p.font='24px serif';p.fillStyle='#ffdfa3';p.fillText(type==='face'?moods[i]:['正面','側面','背面'][i],box[2]/2,box[3]+31);$('.strip').append(el)}}
 function wardrobe(){
  modal(names[c]+'・服裝切換','<div class="outfit-options"></div>',[['返回選角',menu]]);
