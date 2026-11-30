@@ -15,57 +15,8 @@ let fadeFrame = 0;
 let musicGoal = null;
 menuTheme.volume = 0;
 
-const selectSoundToggle = document.querySelector('#selectSound');
-const selectionCues = [
-  {tones:[784,988], wave:'sine', decay:.20, gap:.056},
-  {tones:[330,247], wave:'triangle', decay:.13, gap:.065},
-  {tones:[587,880,1175], wave:'sine', decay:.24, gap:.044},
-  {tones:[440,659,880], wave:'square', decay:.08, gap:.047}
-];
-let selectionAudioOn = true, selectionSerial = 0, activeCue;
-try { selectionAudioOn = localStorage.getItem('academy-selection-audio') !== 'off'; } catch {}
-function stopSelectionCue(){
-  selectionSerial++;
-  if(!activeCue)return;
-  const bus=activeCue;
-  activeCue=null;
-  bus.gain.cancelScheduledValues(sound.currentTime);
-  bus.gain.setTargetAtTime(0,sound.currentTime,.005);
-}
-async function playSelectionCue(index){
-  stopSelectionCue();
-  if(!selectionAudioOn||mode!=='menu'||document.hidden)return;
-  const serial=selectionSerial;
-  try{
-    sound??=new (window.AudioContext||window.webkitAudioContext)();
-    if(sound.state!=='running')await sound.resume();
-    if(serial!==selectionSerial||mode!=='menu'||document.hidden)return;
-    const cue=selectionCues[index],bus=sound.createGain();
-    bus.connect(sound.destination);activeCue=bus;
-    cue.tones.forEach((hz,i)=>{
-      const start=sound.currentTime+.008+cue.gap*i;
-      const osc=sound.createOscillator(),env=sound.createGain();
-      osc.type=cue.wave;osc.frequency.value=hz;
-      env.gain.setValueAtTime(.0001,start);
-      env.gain.exponentialRampToValueAtTime(cue.wave==='square'?.035:.12,start+.007);
-      env.gain.exponentialRampToValueAtTime(.0001,start+cue.decay);
-      osc.connect(env).connect(bus);osc.start(start);osc.stop(start+cue.decay+.01);
-      osc.onended=()=>{osc.disconnect();env.disconnect();if(i===cue.tones.length-1){bus.disconnect();if(activeCue===bus)activeCue=null}};
-    });
-  }catch{}
-}
-selectSoundToggle.onclick=()=>{
-  selectionAudioOn=!selectionAudioOn;
-  try{localStorage.setItem('academy-selection-audio',selectionAudioOn?'on':'off')}catch{}
-  syncMenuMusic();
-  if(selectionAudioOn)playSelectionCue(c);else stopSelectionCue();
-};
 function syncMenuMusic() {
   const inMenu = ['menu', 'catalog', 'setup'].includes(mode);
-  selectSoundToggle.hidden = mode!=='menu' || !$('#shade').hidden;
-  selectSoundToggle.setAttribute('aria-pressed',String(selectionAudioOn));
-  selectSoundToggle.textContent=selectionAudioOn?'音效 開':'音效 關';
-  if(!inMenu || document.hidden)stopSelectionCue();
   musicToggle.hidden = !inMenu;
   musicToggle.setAttribute('aria-pressed', String(musicEnabled));
   musicToggle.textContent = musicEnabled ? '♫ 配樂 開' : '♫ 配樂 關';
@@ -148,8 +99,8 @@ function button(text,x,y,w,h,click,visible=false,down=false){const b=document.cr
 function resetControls(){ $('#controls').replaceChildren() }
 function modal(title,content,actions){$('#controls').inert=true;$('#shade').hidden=false;syncMenuMusic();$('#heading').textContent=title;$('#body').innerHTML=content;$('#actions').replaceChildren();actions.forEach(([s,fn],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;if(i===actions.length-1)b.className='primary';$('#actions').append(b)});$('#actions button:last-child')?.focus({preventScroll:true})}
 function hide(){$('#shade').hidden=true;syncMenuMusic();$('#controls').inert=false }
-function menu(){request++;audio.pause();cancelAnimationFrame(raf);mode='menu';hide();menuArt();resetControls();names.forEach((n,i)=>button(n,84+i*341,140,335,385,()=>select(i)));button('上一位',0,282,81,145,()=>select((c+3)%4));button('下一位',1453,282,83,145,()=>select((c+1)%4));button('返回曲目',15,726,218,121,songs);button('角色詳細',242,726,220,121,()=>gallery('view'));button('確認選擇',475,712,530,139,songs);button('服裝切換',1027,726,235,121,wardrobe);button('表情預覽',1269,726,259,121,()=>gallery('face'));select(c,false)}
-function select(i,audible=true){c=i;if(audible)playSelectionCue(i);menuArt();document.querySelectorAll('#controls button').forEach((b,j)=>{if(j<4)b.setAttribute('aria-pressed',String(j===c))})}
+function menu(){request++;audio.pause();cancelAnimationFrame(raf);mode='menu';hide();menuArt();resetControls();names.forEach((n,i)=>button(n,84+i*341,140,335,385,()=>select(i)));button('上一位',0,282,81,145,()=>select((c+3)%4));button('下一位',1453,282,83,145,()=>select((c+1)%4));button('返回曲目',15,726,218,121,songs);button('角色詳細',242,726,220,121,()=>gallery('view'));button('確認選擇',475,712,530,139,songs);button('服裝切換',1027,726,235,121,wardrobe);button('表情預覽',1269,726,259,121,()=>gallery('face'));select(c)}
+function select(i){c=i;menuArt();document.querySelectorAll('#controls button').forEach((b,j)=>{if(j<4)b.setAttribute('aria-pressed',String(j===c))})}
 function gallery(type){modal(names[c]+'・'+(type==='face'?'表情預覽':'角色詳細'),'<div class="strip"></div><p>'+bios[c]+'</p>',[['返回選角',menu]]);let count=type==='face'?4:3;for(let i=0;i<count;i++){let el=document.createElement('canvas'),box=tile(c,type,i);el.width=box[2];el.height=box[3]+45;const p=el.getContext('2d');p.drawImage(sheet(c),...box,0,0,box[2],box[3]);p.textAlign='center';p.font='24px serif';p.fillStyle='#ffdfa3';p.fillText(type==='face'?moods[i]:['正面','側面','背面'][i],box[2]/2,box[3]+31);$('.strip').append(el)}}
 function wardrobe(){
  modal(names[c]+'・服裝切換','<div class="outfit-options"></div>',[['返回選角',menu]]);
@@ -164,7 +115,7 @@ function wardrobe(){
  });
 }
 const originalAudio=audio.getAttribute('src');
-const librarySongs=new Map();
+const librarySongs=new Map([['misunderstanding',{id:'misunderstanding',title:'誤解',src:'misunderstanding.mp3',duration:206.68,beats:[0.409,0.678,0.948,1.217,1.487,1.756,2.025,2.255,2.584,2.854,3.123,3.402,3.672,3.951,4.22,4.49,4.759,5.029,5.308,5.577,5.847,6.116,6.395,6.665,6.944,7.214,7.483,7.752,8.032,8.291,8.571,8.84,9.119,9.379,9.658,9.927,10.207,10.476,10.746,11.015,11.584,11.843,12.112,12.661,12.931,13.21,13.609,13.878,14.288,14.567,14.836,15.116,15.385,15.794,16.203,16.473,16.742,17.011,17.281,17.56,17.839,18.109,18.378,18.658,18.927,19.196,19.466,19.745,20.015,20.284,20.523,20.823,21.072,21.371,21.571,21.771,22.05,22.449,22.688,22.998,23.267,23.537,23.806,24.075,24.355,24.624,24.873,25.163,25.442,25.712,25.981,26.22,26.52,26.789,27.068,27.338,27.607,27.877,28.146,28.415,28.685,28.954,29.234,29.503,29.752,30.042,30.311,30.561,30.85,31.129,31.399,31.668,31.937,32.197,32.486,32.666,33.125,33.564,33.833,34.053,34.362,34.651,34.911,35.18,35.449,35.719,35.988,36.168,36.517,36.756,37.066,37.335,37.605,37.884,38.143,38.423,38.682,38.941,39.221,39.49,39.76,40.039,40.308,40.498,40.847,41.087,41.296,41.655,41.925,42.254,42.463,42.733,43.002,43.421,43.82,44.08,44.359,44.629,44.888,45.167,45.447,45.706,45.976,46.225,46.524,46.784,47.063,47.322,47.602,47.871,48.141,48.41,48.689,48.949,49.228,49.438,49.757,49.996,50.296,50.565,50.844,51.014,51.224,51.393,51.643,51.932,52.191,52.461,52.73,53.0,53.269,53.528,53.798,54.257,54.746,55.015,55.274,55.753,55.963,56.502,56.901,57.28,57.449,57.849,58.118,58.387,58.657,58.926,59.195,59.465,59.734,60.004,60.283,60.542,60.812,61.081,61.351,61.63,61.899,62.169,62.428,62.967,63.226,63.516,63.785,64.054,64.324,64.593,64.863,65.132,65.481,65.671,65.92,66.21,66.479,66.748,67.018,67.277,67.546,67.826,68.275,68.634,68.903,69.183,69.442,69.712,69.981,70.26,70.52,70.739,71.059,71.328,71.607,71.847,72.136,72.395,72.685,72.954,73.214,73.483,73.752,73.912,74.301,74.571,74.84,75.109,75.379,75.648,75.917,76.147,76.456,76.706,76.995,77.264,77.424,77.783,78.073,78.312,78.611,78.871,79.15,79.42,79.689,79.958,80.238,80.487,80.756,81.146,81.315,81.575,81.844,82.113,82.383,82.652,82.922,83.191,83.46,83.73,83.989,84.318,84.528,84.807,85.067,85.346,85.605,85.885,86.144,86.434,86.683,86.952,87.222,87.471,87.641,87.85,88.299,88.569,88.838,89.107,89.377,89.656,89.916,90.185,90.454,90.734,90.993,91.273,91.532,92.071,92.34,92.61,92.879,93.049,93.418,93.687,93.857,94.096,94.505,94.765,95.034,95.303,95.573,95.832,96.112,96.381,96.65,96.91,97.179,97.459,97.728,97.987,98.267,98.526,98.795,99.065,99.344,99.614,99.873,100.142,100.412,100.681,100.951,101.22,101.469,101.679,101.868,102.038,102.298,102.577,102.836,103.106,103.365,103.644,103.904,104.113,104.313,104.602,104.922,105.251,105.52,105.79,106.059,106.338,106.518,106.867,107.137,107.406,107.675,107.955,108.214,108.444,108.623,108.962,109.252,109.431,109.761,110.08,110.359,110.619,110.898,111.177,111.437,111.706,111.976,112.245,112.514,112.784,113.043,113.322,113.582,113.851,114.041,114.21,114.39,114.659,114.929,115.198,115.468,115.737,116.006,116.266,116.545,116.815,117.084,117.343,117.613,117.882,118.151,118.411,118.85,119.229,119.488,119.758,120.027,120.307,120.566,120.975,121.504,121.803,122.172,122.432,122.701,123.03,123.24,123.509,123.779,123.948,124.317,124.577,124.846,125.116,125.385,125.654,125.924,126.193,126.463,126.732,126.991,127.53,128.069,128.338,128.608,128.877,129.137,129.336,129.675,130.024,130.214,130.473,130.753,131.022,131.282,131.551,131.82,132.11,132.359,132.629,132.798,133.167,133.427,133.966,134.235,134.504,134.784,135.043,135.312,135.572,135.841,136.111,136.35,136.649,136.909,137.188,137.458,137.717,137.986,138.256,138.525,138.705,139.064,139.333,139.593,139.862,140.122,140.401,140.63,140.93,141.179,141.468,141.738,141.907,142.546,142.776,142.945,143.344,143.614,143.883,144.152,144.422,144.691,144.961,145.22,145.489,145.759,146.028,146.278,146.557,146.826,147.096,147.365,147.624,147.894,148.163,148.433,148.702,148.961,149.221,149.51,149.77,150.039,150.308,150.578,150.837,151.107,151.386,151.645,151.915,152.174,152.444,152.713,152.982,153.252,153.641,154.05,154.319,154.579,154.848,155.117,155.387,155.656,155.906,156.095,156.444,156.714,156.993,157.263,157.532,157.791,158.061,158.33,158.6,158.859,159.128,159.378,159.577,159.767,159.937,160.196,160.465,160.735,161.004,161.273,161.533,161.802,162.341,162.6,162.87,163.139,163.399,163.668,163.937,164.207,164.476,164.736,165.005,165.274,165.534,165.803,166.073,166.342,166.611,166.871,167.14,167.41,167.679,167.938,168.208,168.477,168.746,169.006,169.275,169.545,169.814,170.343,170.582,171.141,171.371,171.78,172.169,172.568,172.837,173.256,173.546,173.765,174.224,174.473,174.883,175.282,175.551,175.93,176.319,176.489,176.738,176.998,177.277,177.537,177.806,178.035,178.195,178.464,178.734,179.153,179.402,179.672,179.941,180.21,180.46,180.749,181.009,181.278,181.537,181.817,182.076,182.415,182.605,183.144,183.363,183.673,183.912,184.211,184.481,184.74,185.0,185.269,185.498,185.668,186.077,186.337,186.606,186.875,187.135,187.394,187.933,188.222,188.472,188.741,189.0,189.28,189.539,189.809,190.068,190.337,190.607,190.876,191.136,191.415,191.674,192.203,192.483,192.742,193.001,193.271,193.54,193.8,194.059,194.338,194.598,194.867,195.137,195.386,195.665,196.394,197.78,198.07,198.619,199.107,200.195,200.464,200.734,200.993,201.263,201.532,201.801,202.061,202.33,202.6,202.859,203.128,203.398,203.657,203.927,204.196,204.465,204.994,205.263,205.792,206.331]}]]);
 let currentSong='original', originalBeats=[], objectUrl='', dbPromise, importing=false, storageNotice='';
 function scoreKey(){return currentSong==='original'?'academy-best-'+d:'academy-song-'+currentSong+'-'+d}
 function database(){
@@ -207,7 +158,7 @@ function onsetChart(buffer){
 }
 function useSong(id){
  const track=librarySongs.get(id);if(id!=='original'&&!track)return;
- if(id!==currentSong){audio.pause();const old=objectUrl;objectUrl=track?URL.createObjectURL(track.file):'';audio.src=objectUrl||originalAudio;if(old)URL.revokeObjectURL(old)}
+ if(id!==currentSong){audio.pause();const old=objectUrl;objectUrl=track?.file?URL.createObjectURL(track.file):'';audio.src=objectUrl||track?.src||originalAudio;if(old)URL.revokeObjectURL(old)}
  currentSong=id;beats=track?track.beats:originalBeats;song();
 }
 function pickSong(){
