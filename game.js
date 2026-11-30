@@ -6,6 +6,57 @@ const skills=['舞台魅力','暗夜節奏','金色旋律','星光連擊'];
 const bios=['異能學院的新生，以音樂與勇氣逆襲。','黑衣如夜，緊追每一個切分音。','披著金色晨光，從容敲響鼓面。','墨鏡一戴，讓鼓點帶動全場。'];
 const cx=[0,392,777,1160,1536], fx=[680,909,1128,1334,1536];
 let assets=[],beats=[],c=0,d=1,outfits=readOutfits(),mode='loading',notes=[],score,combo,peak,perfect,good,miss,energy,pose,face,feedback,fxEnd,pad,raf=0,sound,request=0;
+const menuTheme = document.querySelector('#menuTheme');
+const musicToggle = document.querySelector('#menuMusic');
+let musicEnabled = true;
+try { musicEnabled = localStorage.getItem('academy-menu-music') !== 'off'; } catch {}
+let hasInteracted = false;
+let fadeFrame = 0;
+let musicGoal = null;
+menuTheme.volume = 0;
+
+function syncMenuMusic() {
+  const inMenu = ['menu', 'catalog', 'setup'].includes(mode);
+  musicToggle.hidden = !inMenu;
+  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+  musicToggle.textContent = musicEnabled ? '♫ 配樂 開' : '♫ 配樂 關';
+  const target = inMenu && musicEnabled && hasInteracted && !document.hidden ? 0.42 : 0;
+  if (document.hidden) {
+    cancelAnimationFrame(fadeFrame);
+    menuTheme.pause();
+    menuTheme.volume = 0;
+    musicGoal = 0;
+    return;
+  }
+  if (musicGoal === target) return;
+  musicGoal = target;
+  cancelAnimationFrame(fadeFrame);
+  if (target > 0) menuTheme.play().catch(() => { if (musicGoal === target) musicGoal = null; });
+  const from = menuTheme.volume;
+  const startTime = performance.now();
+  function fade(now) {
+    const progress = Math.min(1, (now - startTime) / (target ? 450 : 140));
+    menuTheme.volume = from + (target - from) * progress;
+    if (progress < 1) fadeFrame = requestAnimationFrame(fade);
+    else if (!target) menuTheme.pause();
+  }
+  fadeFrame = requestAnimationFrame(fade);
+}
+function allowMenuMusic(event) {
+  if (!event.isTrusted || event.target === musicToggle) return;
+  hasInteracted = true;
+  syncMenuMusic();
+}
+document.addEventListener('click', allowMenuMusic, true);
+document.addEventListener('keydown', allowMenuMusic, true);
+document.addEventListener('visibilitychange', syncMenuMusic);
+musicToggle.onclick = () => {
+  hasInteracted = true;
+  musicEnabled = !musicEnabled;
+  try { localStorage.setItem('academy-menu-music', musicEnabled ? 'on' : 'off'); } catch {}
+  syncMenuMusic();
+};
+
 function pic(img,sx,sy,sw,sh,x,y,w,h){g.drawImage(img,sx,sy,sw,sh,x,y,w,h)}
 function panel(x,y,w,h){let grad=g.createLinearGradient(x,y,x+w,y+h);grad.addColorStop(0,'#4c2845');grad.addColorStop(.55,'#21162a');grad.addColorStop(1,'#402039');g.fillStyle=grad;g.fillRect(x,y,w,h);g.strokeStyle='#dbad70';g.lineWidth=3;g.strokeRect(x+2,y+2,w-4,h-4)}
 function label(s,x,y,size=32,color='#fff0ce',align='center'){g.font='bold '+size+'px system-ui';g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.shadowColor='#180818';g.shadowBlur=5;g.fillText(s,x,y);g.shadowBlur=0}
@@ -46,8 +97,8 @@ function menuArt(){
 }
 function button(text,x,y,w,h,click,visible=false,down=false){const b=document.createElement('button');b.className='hot'+(visible?' small':'');b.setAttribute('aria-label',text);if(visible)b.textContent=text;Object.assign(b.style,{left:x/15.36+'%',top:y/8.64+'%',width:w/15.36+'%',height:h/8.64+'%'});if(down){b.onpointerdown=e=>{e.preventDefault();click()};b.onclick=e=>{if(e.detail===0)click()}}else b.onclick=click;$('#controls').append(b)}
 function resetControls(){ $('#controls').replaceChildren() }
-function modal(title,content,actions){$('#controls').inert=true;$('#shade').hidden=false;$('#heading').textContent=title;$('#body').innerHTML=content;$('#actions').replaceChildren();actions.forEach(([s,fn],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;if(i===actions.length-1)b.className='primary';$('#actions').append(b)});$('#actions button:last-child')?.focus({preventScroll:true})}
-function hide(){ $('#shade').hidden=true;$('#controls').inert=false }
+function modal(title,content,actions){syncMenuMusic();$('#controls').inert=true;$('#shade').hidden=false;$('#heading').textContent=title;$('#body').innerHTML=content;$('#actions').replaceChildren();actions.forEach(([s,fn],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;if(i===actions.length-1)b.className='primary';$('#actions').append(b)});$('#actions button:last-child')?.focus({preventScroll:true})}
+function hide(){syncMenuMusic(); $('#shade').hidden=true;$('#controls').inert=false }
 function menu(){request++;audio.pause();cancelAnimationFrame(raf);mode='menu';hide();menuArt();resetControls();names.forEach((n,i)=>button(n,84+i*341,140,335,385,()=>select(i)));button('上一位',0,282,81,145,()=>select((c+3)%4));button('下一位',1453,282,83,145,()=>select((c+1)%4));button('返回曲目',15,726,218,121,songs);button('角色詳細',242,726,220,121,()=>gallery('view'));button('確認選擇',475,712,530,139,songs);button('服裝切換',1027,726,235,121,wardrobe);button('表情預覽',1269,726,259,121,()=>gallery('face'));select(c)}
 function select(i){c=i;menuArt();document.querySelectorAll('#controls button').forEach((b,j)=>{if(j<4)b.setAttribute('aria-pressed',String(j===c))})}
 function gallery(type){modal(names[c]+'・'+(type==='face'?'表情預覽':'角色詳細'),'<div class="strip"></div><p>'+bios[c]+'</p>',[['返回選角',menu]]);let count=type==='face'?4:3;for(let i=0;i<count;i++){let el=document.createElement('canvas'),box=tile(c,type,i);el.width=box[2];el.height=box[3]+45;const p=el.getContext('2d');p.drawImage(sheet(c),...box,0,0,box[2],box[3]);p.textAlign='center';p.font='24px serif';p.fillStyle='#ffdfa3';p.fillText(type==='face'?moods[i]:['正面','側面','背面'][i],box[2]/2,box[3]+31);$('.strip').append(el)}}
