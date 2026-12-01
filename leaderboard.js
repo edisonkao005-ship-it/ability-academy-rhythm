@@ -1,6 +1,5 @@
 (() => {
   const key = 'academy-leaderboard-v1';
-  const demo = location.pathname.includes('/demo/');
   const limit = 10;
 
   function read() {
@@ -19,13 +18,11 @@
   }
 
   function gameId() {
-    return demo ? 'demo-誤解-30秒' : currentSong;
+    return currentSong;
   }
 
   function trackList() {
-    return demo
-      ? [{ id: 'demo-誤解-30秒', title: '誤解・30 秒試玩' }]
-      : playlist().map(track => ({ id: track.id, title: track.title }));
+    return playlist().map(track => ({ id: track.id, title: track.title }));
   }
 
   window.recordAcademyScore = function recordAcademyScore() {
