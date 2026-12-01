@@ -68,3 +68,61 @@ function impactFlash(ctx,x,age,kind){
   glow.addColorStop(0,'white');glow.addColorStop(.45,kind?'#ffac70':'#79f4ff');glow.addColorStop(1,'transparent');
   ctx.fillStyle=glow;ctx.fillRect(x-145,536,290,290);ctx.restore();
 }
+
+// Keep the song stopped while the lane approaches its starting position.
+async function countIn(){
+  const token=++request;
+  const position=audio.currentTime;
+  mode='starting';
+  hide();
+  playControls();
+  function paint(remaining){
+    draw(position-remaining/1000);
+    g.save();
+    g.textAlign='center';
+    g.textBaseline='middle';
+    g.font='900 180px system-ui';
+    g.lineWidth=14;
+    g.strokeStyle='#321926';
+    g.fillStyle='#ffdf96';
+    const number=String(Math.ceil(remaining/1000));
+    g.strokeText(number,768,630);
+    g.fillText(number,768,630);
+    g.restore();
+  }
+  paint(3000);
+  try{
+    // Authorize this media element during the original tap, including on mobile.
+    audio.volume=.78;
+    audio.muted=true;
+    await audio.play();
+    if(token!==request)return;
+    audio.pause();
+    audio.currentTime=position;
+    audio.muted=false;
+  }catch{
+    if(token===request){audio.muted=false;showPlaybackRetry()}
+    return;
+  }
+  const end=performance.now()+3000;
+  function frame(now){
+    if(token!==request)return;
+    const remaining=end-now;
+    if(remaining<=0){
+      draw(position);
+      audio.play().then(()=>{
+        if(token!==request)return;
+        mode='play';
+        loop();
+      }).catch(()=>{if(token===request)showPlaybackRetry()});
+      return;
+    }
+    paint(remaining);
+    raf=requestAnimationFrame(frame);
+  }
+  raf=requestAnimationFrame(frame);
+}
+function showPlaybackRetry(){
+  mode='paused';
+  modal('音樂尚未開始','點一下重試即可開始倒數。',[['返回選角',menu],['重試',countIn]]);
+}

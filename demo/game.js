@@ -141,9 +141,8 @@ function best(){try{return Number(localStorage.getItem(scoreKey()))||0}catch{ret
 function song(){mode='setup';modal('誤解・30 秒試玩','<p>'+names[c]+'　·　'+'30 秒'+'</p><p>音符抵達金圈時擊鼓。藍色「咔」按 D／K，紅色「咚」按 F／J。</p><div class="levels"></div><p>此難度最高分　'+best().toLocaleString()+'</p>',[['返回選角',menu],['純聽歌',openPlayer],['開始演奏',start]]);levels.forEach((level,i)=>{let b=document.createElement('button');b.textContent=level;b.className=i===d?'chosen':'';b.onclick=()=>{d=i;song()};$('.levels').append(b)})}
 function makeChart(){const gaps=[.84,.42,.20,0];let last=-2;return beats.filter(t=>{if(t-last<gaps[d])return false;last=t;return true}).map((t,i)=>({t,k:[1,1,0,1,0,0,1,0,1,1,0][i%11],big:(i+1)%12===0,done:false}))}
 function playControls(){resetControls();button('咔・藍鼓',0,505,575,359,e=>hit(0,e),false,true);button('咚・紅鼓',960,505,576,359,e=>hit(1,e),false,true);button('暫停',1376,144,125,46,pause,true)}
-async function start(){if(mode==='starting')return;notes=makeChart();score=combo=peak=perfect=good=miss=energy=pose=face=fxEnd=0;feedback='';pad=-1;audio.currentTime=0;prepareSound();await begin()}
-async function begin(){const token=++request;mode='starting';hide();playControls();draw();try{audio.volume=.78;await audio.play();if(token!==request)return;mode='play';loop()}catch{if(token!==request)return;mode='paused';modal('音樂尚未開始','點一下重試即可繼續。',[['返回選角',menu],['重試',begin]])}}
-function pause(){if(mode!=='play'&&mode!=='starting')return;request++;mode='paused';audio.pause();cancelAnimationFrame(raf);modal('演奏暫停',names[c]+'　·　'+levels[d]+'　·　'+score.toLocaleString()+' 分',[['返回選角',menu],['重新演奏',start],['繼續',begin]])}
+async function start(){if(mode==='starting')return;notes=makeChart();score=combo=peak=perfect=good=miss=energy=pose=face=fxEnd=0;feedback='';pad=-1;audio.currentTime=0;prepareSound();await countIn()}
+function pause(){if(mode!=='play'&&mode!=='starting')return;request++;mode='paused';audio.pause();audio.muted=false;cancelAnimationFrame(raf);modal('演奏暫停',names[c]+'　·　'+levels[d]+'　·　'+score.toLocaleString()+' 分',[['返回選角',menu],['重新演奏',start],['繼續',countIn]])}
 let lastStrike=-Infinity;
 function fail(){combo=0;energy=Math.max(0,energy-(c===2?4:8));miss++;feedback='錯過';pose=0;face=2;fxEnd=performance.now()+220}
 function hit(k,event){if(mode!=='play')return;const lag=performance.now()-(event?.timeStamp??performance.now());const t=audio.currentTime-(lag>=0&&lag<80?lag/1000:0);expire(t);pad=k;lastStrike=performance.now();const n=nearestNote(notes,t,k);strikeDrum(k,n?.big,'misunderstanding');if(!n){pose=1;face=1;feedback='';fxEnd=performance.now()+120;return}n.done=true;let p=Math.abs(n.t-t)<=.075;combo++;peak=Math.max(peak,combo);if(p)perfect++;else good++;energy=Math.min(100,energy+(c===0?8:6));score+=(p?1000:550)*(n.big?2:1)+(energy===100?100:0)+(c===1&&p?120:0)+(c===3&&combo%10===0?800:0);pose=combo%10===0?3:p?2:1;face=combo>=10?3:0;feedback=p?'完美':'良好';fxEnd=performance.now()+195;if(navigator.vibrate)navigator.vibrate(n.big?22:p?12:8)}
@@ -170,8 +169,8 @@ function scenery(){
  g.beginPath();g.arc(766,657,148,0,Math.PI*2);g.fillStyle=orb;g.fill();g.strokeStyle='#ffdb92';g.lineWidth=5;g.stroke();g.restore();
  g=visible;backdropKey=key;
 }
-function draw(){
- const t=audio.currentTime,now=performance.now(),active=now<fxEnd,pulse=(1+Math.cos(t*2*Math.PI/.45))/2;
+function draw(t=audio.currentTime){
+ const now=performance.now(),active=now<fxEnd,pulse=(1+Math.cos(t*2*Math.PI/.45))/2;
  scenery();g.drawImage(backdrop,0,0);
  actor(c,'pose',active?pose:0,11,1+3*pulse,421,247);
  const expression=active?face:(combo>=10?3:0);
@@ -200,7 +199,7 @@ function draw(){
   g.restore()
  }
  if(active&&feedback)label(feedback,442,318,34,feedback==='錯過'?'#f4c7e9':'#ffe382');
- const progress=Number.isFinite(audio.duration)?t/audio.duration:0;g.fillStyle='#ffd17b';g.fillRect(0,858,1536*progress,5)
+ const progress=Number.isFinite(audio.duration)?Math.max(0,t)/audio.duration:0;g.fillStyle='#ffd17b';g.fillRect(0,858,1536*progress,5)
 }
 function loop(){if(mode!=='play')return;expire(audio.currentTime-.035);draw();raf=requestAnimationFrame(loop)}
 audio.onended=()=>{if(mode!=='play')return;mode='result';cancelAnimationFrame(raf);expire(Infinity);try{localStorage.setItem(scoreKey(),Math.max(best(),score))}catch{}modal('演奏結算','<p>'+names[c]+'　·　'+levels[d]+'</p><div class="summary"><span>總分<b>'+score.toLocaleString()+'</b></span><span>最大連段<b>'+peak+'</b></span><span>命中率<b>'+Math.round((perfect+good)/notes.length*100)+'%</b></span></div><p>完美 '+perfect+'　良好 '+good+'　錯過 '+miss+'</p>',[['返回選角',menu],['再玩一次',start]])};
