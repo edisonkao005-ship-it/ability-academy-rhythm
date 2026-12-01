@@ -1,11 +1,11 @@
 'use strict';
 const $=s=>document.querySelector(s), canvas=$('canvas'), audio=$('audio');
 let g=canvas.getContext('2d');
-const names=['許一諾','孟瑤','陳序','唐小滿'], levels=['簡單','普通','困難','超難'], moods=['喜','怒','哀','樂'];
-const skills=['舞台魅力','暗夜節奏','金色旋律','星光連擊'];
-const bios=['異能學院的新生，以音樂與勇氣逆襲。','黑衣如夜，緊追每一個切分音。','披著金色晨光，從容敲響鼓面。','墨鏡一戴，讓鼓點帶動全場。'];
+const names=['許一諾','孟瑤','陳序','唐小滿','Bella'], levels=['簡單','普通','困難','超難'], moods=['喜','怒','哀','樂'];
+const skills=['舞台魅力','暗夜節奏','金色旋律','星光連擊','粉櫻重奏'];
+const bios=['異能學院的新生，以音樂與勇氣逆襲。','黑衣如夜，緊追每一個切分音。','披著金色晨光，從容敲響鼓面。','墨鏡一戴，讓鼓點帶動全場。','粉銀短髮搭配金色髮夾，穿著學院制服的 Bella。'];
 const cx=[0,392,777,1160,1536], fx=[680,909,1128,1334,1536];
-let assets=[],beats=[],c=0,d=1,outfits=[0,0,0,0],mode='loading',notes=[],score,combo,peak,perfect,good,miss,energy,pose,face,feedback,fxEnd,pad,raf=0,sound,request=0;
+let assets=[],beats=[],c=0,d=1,outfits=[0,0,0,0,0],mode='loading',notes=[],score,combo,peak,perfect,good,miss,energy,pose,face,feedback,fxEnd,pad,raf=0,sound,request=0;
 const menuTheme = document.querySelector('#menuTheme');
 const musicToggle = document.querySelector('#menuMusic');
 let musicEnabled = true;
@@ -61,13 +61,18 @@ function pic(img,sx,sy,sw,sh,x,y,w,h){g.drawImage(img,sx,sy,sw,sh,x,y,w,h)}
 function panel(x,y,w,h){let grad=g.createLinearGradient(x,y,x+w,y+h);grad.addColorStop(0,'#4c2845');grad.addColorStop(.55,'#21162a');grad.addColorStop(1,'#402039');g.fillStyle=grad;g.fillRect(x,y,w,h);g.strokeStyle='#dbad70';g.lineWidth=3;g.strokeRect(x+2,y+2,w-4,h-4)}
 function label(s,x,y,size=32,color='#fff0ce',align='center'){g.font='bold '+size+'px system-ui';g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.shadowColor='#180818';g.shadowBlur=5;g.fillText(s,x,y);g.shadowBlur=0}
 const uniformNames=['雙馬尾・學院正裝','緋色側辮・學院正裝','金髮・夏季制服','雙丸子・學院背心'];
-function sheet(who,variant=outfits[who]){return assets[(variant?8:2)+who]}
-function tile(who,type,i,variant=outfits[who]){if(variant)return [i*360,({view:0,face:1,pose:2}[type])*360,360,360];if(type==='pose')return [cx[i],464,cx[i+1]-cx[i],386];if(type==='face')return [fx[i],0,fx[i+1]-fx[i],249];const edges=who===0?[0,272,460,678]:[0,248,453,672];return [edges[i],0,edges[i+1]-edges[i],430]}
+const bellaFrames={
+ view:[[15,3,233,425],[250,5,200,423],[450,4,207,424]],
+ face:[[658,5,226,250],[885,5,219,250],[1105,5,209,250],[1316,5,219,250]],
+ pose:[[10,470,374,380],[392,470,369,380],[775,470,377,380],[1165,470,370,380]]
+};
+function sheet(who,variant=outfits[who]){return who===4?assets[12]:assets[(variant?8:2)+who]}
+function tile(who,type,i,variant=outfits[who]){if(who===4){const frames=bellaFrames[type];return frames[i]}if(variant)return [i*360,({view:0,face:1,pose:2}[type])*360,360,360];if(type==='pose')return [cx[i],464,cx[i+1]-cx[i],386];if(type==='face')return [fx[i],0,fx[i+1]-fx[i],249];const edges=who===0?[0,272,460,678]:[0,248,453,672];return [edges[i],0,edges[i+1]-edges[i],430]}
 function actor(who,type,i,x,y,w,h){const box=tile(who,type,i);const k=Math.min(w/box[2],h/box[3]);g.save();pic(sheet(who),...box,x+(w-box[2]*k)/2,y+(h-box[3]*k)/2,box[2]*k,box[3]*k);g.restore()}
-const accents=['#ff93bc','#ff687e','#ffd16b','#72cfff'];
-const attributes=[[62,77,60,65],[90,82,68,95],[84,70,94,88],[80,96,74,85]];
-const effects=['連段時，舞台能量加速提升','完美擊中，額外獲得 120 分','穩定節奏，失誤扣除較少能量','每十連段，額外獲得 800 分'];
-const story=[['異能學院的新生，','用音樂與勇氣逆襲。'],['沉著的黑衣演奏者，','最擅長精準的切分音。'],['披著金色晨光登場，','每一拍都從容而穩定。'],['戴上墨鏡，舉起鼓棒，','讓連擊點亮整個舞台。']];
+const accents=['#ff93bc','#ff687e','#ffd16b','#72cfff','#ffacda'];
+const attributes=[[62,77,60,65],[90,82,68,95],[84,70,94,88],[80,96,74,85],[88,82,78,90]];
+const effects=['連段時，舞台能量加速提升','完美擊中，額外獲得 120 分','穩定節奏，失誤扣除較少能量','每十連段，額外獲得 800 分','大音符完美擊中，加 200 分'];
+const story=[['異能學院的新生，','用音樂與勇氣逆襲。'],['沉著的黑衣演奏者，','最擅長精準的切分音。'],['披著金色晨光登場，','每一拍都從容而穩定。'],['戴上墨鏡，舉起鼓棒，','讓連擊點亮整個舞台。'],['粉銀短髮，金色髮夾，','跟著她的鼓聲一起合奏。']];
 function rounded(x,y,w,h,r,fill,stroke,line=2){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=line;g.stroke()}}
 function gold(x,y,w,h,r){rounded(x,y,w,h,r,null,'#965527',8);rounded(x,y,w,h,r,null,'#ffdd8b',4);rounded(x+5,y+5,w-10,h-10,r-4,null,'#bb7f57',1)}
 function plate(x,y,w,h,caption,color='#ffe8b8',size=32){const a=g.createLinearGradient(x,y,x,y+h);a.addColorStop(0,'#793f48');a.addColorStop(.48,'#4a2134');a.addColorStop(1,'#27152a');rounded(x,y,w,h,h/2,a,'#ffcc81',3);label(caption,x+w/2,y+h/2,size,color)}
@@ -75,12 +80,14 @@ function stageLight(x,y,width,color){g.save();g.translate(x,y);g.scale(1,.13);le
 function meter(x,y,w,value,color){rounded(x,y,w,18,9,'#27192e','#c99570',2);const a=g.createLinearGradient(x,y,x,y+17);a.addColorStop(0,'#fff1dd');a.addColorStop(.27,color);a.addColorStop(1,color);g.save();g.shadowBlur=8;g.shadowColor=color;rounded(x+2,y+2,(w-4)*value/100,14,7,a);g.restore()}
 function menuArt(){
  g.drawImage(assets[6],0,0);label('〈誤解〉30 秒試玩・選擇你的演奏角色',768,125,23);
- for(let i=0;i<4;i++){
-  const x=84+i*341,selected=c===i;
-  if(selected){g.save();g.shadowColor='#ffbb37';g.shadowBlur=19;rounded(x+2,150,334,363,44,'#ffcf6418','#ffdf92',5);g.restore()}
-  stageLight(x+169,478,177,accents[i]);actor(i,'pose',selected?2:3,x-4,selected?147:159,347,329);
-  plate(x+65,468,210,49,names[i],selected?'#fff6bf':'#fff0da',32);
-  if(selected)plate(x+200,141,130,37,'♛ 選中','#ffdf73',24);
+ const width=1368/names.length;
+ for(let i=0;i<names.length;i++){
+  const x=84+i*width,selected=c===i;
+  if(selected){g.save();g.shadowColor='#ffbb37';g.shadowBlur=19;rounded(x+2,150,width-6,363,42,'#ffcf6418','#ffdf92',5);g.restore()}
+  stageLight(x+width/2,468,width*.49,accents[i]);
+  actor(i,'pose',selected?2:3,x+2,selected?151:161,width-4,314);
+  plate(x+(width-196)/2,468,196,49,names[i],selected?'#fff6bf':'#fff0da',32);
+  if(selected)plate(x+width-119,141,113,37,'♛ 選中','#ffdf73',24);
  }
  label('❮',45,358,65);label('❯',1492,358,65);
  gold(21,539,1494,169,32);
@@ -98,13 +105,14 @@ function button(text,x,y,w,h,click,visible=false,down=false){const b=document.cr
 function resetControls(){ $('#controls').replaceChildren() }
 function modal(title,content,actions){$('#controls').inert=true;$('#shade').hidden=false;syncMenuMusic();$('#heading').textContent=title;$('#body').innerHTML=content;$('#actions').replaceChildren();actions.forEach(([s,fn],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;if(i===actions.length-1)b.className='primary';$('#actions').append(b)});appendMembershipLink();$('#actions button:last-of-type')?.focus({preventScroll:true})}
 function hide(){$('#shade').hidden=true;syncMenuMusic();$('#controls').inert=false }
-function menu(){request++;audio.pause();cancelAnimationFrame(raf);mode='menu';hide();menuArt();resetControls();names.forEach((n,i)=>button(n,84+i*341,140,335,385,()=>select(i)));button('上一位',0,282,81,145,()=>select((c+3)%4));button('下一位',1453,282,83,145,()=>select((c+1)%4));button('返回曲目',15,726,218,121,songs);button('角色詳細',242,726,220,121,()=>gallery('view'));button('確認選擇',475,712,530,139,()=>{characterCue(true);songs()});button('服裝切換',1027,726,235,121,wardrobe);button('表情預覽',1269,726,259,121,()=>gallery('face'));select(c)}
-function select(i){if(i!==c)characterCue(false);c=i;menuArt();document.querySelectorAll('#controls button').forEach((b,j)=>{if(j<4)b.setAttribute('aria-pressed',String(j===c))})}
+function menu(){request++;audio.pause();cancelAnimationFrame(raf);mode='menu';hide();menuArt();resetControls();names.forEach((n,i)=>button(n,84+i*1368/names.length,140,1368/names.length,385,()=>select(i)));button('上一位',0,282,81,145,()=>select((c+names.length-1)%names.length));button('下一位',1453,282,83,145,()=>select((c+1)%names.length));button('返回曲目',15,726,218,121,songs);button('角色詳細',242,726,220,121,()=>gallery('view'));button('確認選擇',475,712,530,139,()=>{characterCue(true);songs()});button('服裝切換',1027,726,235,121,wardrobe);button('表情預覽',1269,726,259,121,()=>gallery('face'));select(c)}
+function select(i){if(i!==c)characterCue(false);c=i;menuArt();document.querySelectorAll('#controls button').forEach((b,j)=>{if(j<names.length)b.setAttribute('aria-pressed',String(j===c))})}
 function gallery(type){modal(names[c]+'・'+(type==='face'?'表情預覽':'角色詳細'),'<div class="strip"></div><p>'+bios[c]+'</p>',[['返回選角',menu]]);let count=type==='face'?4:3;for(let i=0;i<count;i++){let el=document.createElement('canvas'),box=tile(c,type,i);el.width=box[2];el.height=box[3]+45;const p=el.getContext('2d');p.drawImage(sheet(c),...box,0,0,box[2],box[3]);p.textAlign='center';p.font='24px serif';p.fillStyle='#ffdfa3';p.fillText(type==='face'?moods[i]:['正面','側面','背面'][i],box[2]/2,box[3]+31);$('.strip').append(el)}}
 function wardrobe(){
  modal(names[c]+'・服裝切換','<div class="outfit-options"></div>',[['返回選角',menu]]);
  const group=$('.outfit-options');
- ['原版舞台服',uniformNames[c]].forEach((name,index)=>{
+ const choices=c===4?['學院制服']:['原版舞台服',uniformNames[c]];
+ choices.forEach((name,index)=>{
   const item=document.createElement('button'),preview=document.createElement('canvas'),caption=document.createElement('span');
   item.setAttribute('aria-label',name);item.setAttribute('aria-pressed',String(outfits[c]===index));preview.width=250;preview.height=280;
   const box=tile(c,'view',0,index),k=Math.min(240/box[2],270/box[3]);
@@ -145,7 +153,7 @@ async function start(){if(mode==='starting')return;notes=makeChart();score=combo
 function pause(){if(mode!=='play'&&mode!=='starting')return;request++;mode='paused';audio.pause();audio.muted=false;cancelAnimationFrame(raf);modal('演奏暫停',names[c]+'　·　'+levels[d]+'　·　'+score.toLocaleString()+' 分',[['返回選角',menu],['重新演奏',start],['繼續',countIn]])}
 let lastStrike=-Infinity;
 function fail(){combo=0;energy=Math.max(0,energy-(c===2?4:8));miss++;feedback='錯過';pose=0;face=2;fxEnd=performance.now()+220}
-function hit(k,event){if(mode!=='play')return;const lag=performance.now()-(event?.timeStamp??performance.now());const t=audio.currentTime-(lag>=0&&lag<80?lag/1000:0);expire(t);pad=k;lastStrike=performance.now();const n=nearestNote(notes,t,k);strikeDrum(k,n?.big,'misunderstanding');if(!n){pose=1;face=1;feedback='';fxEnd=performance.now()+120;return}n.done=true;let p=Math.abs(n.t-t)<=.075;combo++;peak=Math.max(peak,combo);if(p)perfect++;else good++;energy=Math.min(100,energy+(c===0?8:6));score+=(p?1000:550)*(n.big?2:1)+(energy===100?100:0)+(c===1&&p?120:0)+(c===3&&combo%10===0?800:0);pose=combo%10===0?3:p?2:1;face=combo>=10?3:0;feedback=p?'完美':'良好';fxEnd=performance.now()+195;if(navigator.vibrate)navigator.vibrate(n.big?22:p?12:8)}
+function hit(k,event){if(mode!=='play')return;const lag=performance.now()-(event?.timeStamp??performance.now());const t=audio.currentTime-(lag>=0&&lag<80?lag/1000:0);expire(t);pad=k;lastStrike=performance.now();const n=nearestNote(notes,t,k);strikeDrum(k,n?.big,'misunderstanding');if(!n){pose=1;face=1;feedback='';fxEnd=performance.now()+120;return}n.done=true;let p=Math.abs(n.t-t)<=.075;combo++;peak=Math.max(peak,combo);if(p)perfect++;else good++;energy=Math.min(100,energy+(c===0?8:6));score+=(p?1000:550)*(n.big?2:1)+(energy===100?100:0)+(c===1&&p?120:0)+(c===4&&p&&n.big?200:0)+(c===3&&combo%10===0?800:0);pose=combo%10===0?3:p?2:1;face=combo>=10?3:0;feedback=p?'完美':'良好';fxEnd=performance.now()+195;if(navigator.vibrate)navigator.vibrate(n.big?22:p?12:8)}
 function expire(t){for(const n of notes){if(n.t>=t-.145)break;if(!n.done){n.done=true;pad=-1;fail()}}}
 let backdrop,backdropKey='';
 function medallion(index,x,y,r){
@@ -153,7 +161,7 @@ function medallion(index,x,y,r){
  const center=[655,835,1009,1187][index];
  g.save();g.shadowColor=col;g.shadowBlur=15;
  g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle='#452342';g.fill();g.strokeStyle=col;g.lineWidth=7;g.stroke();g.shadowBlur=0;g.clip();
- if(outfits[c]){actor(c,'face',[3,0,1,2][index],x-r,y-r,r*2,r*2)}else pic(assets[c+2],center-76,862,152,150,x-r,y-r,r*2,r*2);g.restore();
+ if(c===4||outfits[c]){actor(c,'face',[3,0,1,2][index],x-r,y-r,r*2,r*2)}else pic(assets[c+2],center-76,862,152,150,x-r,y-r,r*2,r*2);g.restore();
 }
 function scenery(){
  const key=c+'/'+outfits[c];if(backdropKey===key&&backdrop)return;
@@ -203,6 +211,6 @@ function draw(t=audio.currentTime){
 }
 function loop(){if(mode!=='play')return;expire(audio.currentTime-.035);draw();raf=requestAnimationFrame(loop)}
 audio.onended=()=>{if(mode!=='play')return;mode='result';cancelAnimationFrame(raf);expire(Infinity);try{localStorage.setItem(scoreKey(),Math.max(best(),score))}catch{}modal('演奏結算','<p>'+names[c]+'　·　'+levels[d]+'</p><div class="summary"><span>總分<b>'+score.toLocaleString()+'</b></span><span>最大連段<b>'+peak+'</b></span><span>命中率<b>'+Math.round((perfect+good)/notes.length*100)+'%</b></span></div><p>完美 '+perfect+'　良好 '+good+'　錯過 '+miss+'</p>',[['返回選角',menu],['再玩一次',start]])};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});document.addEventListener('keydown',e=>{if(e.repeat)return;const key=e.key.toLowerCase();if(mode==='play'){if(key==='escape'||key===' ')pause();else if(['d','k'].includes(key))hit(0,e);else if(['f','j'].includes(key))hit(1,e);else return;e.preventDefault()}else if(mode==='menu'&&$('#shade').hidden){if(key==='arrowleft')select((c+3)%4);if(key==='arrowright')select((c+1)%4)}});
-async function load(){try{[assets,beats]=await Promise.all([Promise.all(['select','play','char0','char1','char2','char3','menu-stage','play-stage','uniform0','uniform1','uniform2','uniform3'].map(name=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='../'+name+'.webp?v=2'}))),fetch('beats.json').then(r=>r.json())]);menu()}catch{modal('舞台載入失敗','請重新載入素材。',[['重新載入',load]])}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});document.addEventListener('keydown',e=>{if(e.repeat)return;const key=e.key.toLowerCase();if(mode==='play'){if(key==='escape'||key===' ')pause();else if(['d','k'].includes(key))hit(0,e);else if(['f','j'].includes(key))hit(1,e);else return;e.preventDefault()}else if(mode==='menu'&&$('#shade').hidden){if(key==='arrowleft')select((c+names.length-1)%names.length);if(key==='arrowright')select((c+1)%names.length)}});
+async function load(){try{[assets,beats]=await Promise.all([Promise.all(['select','play','char0','char1','char2','char3','menu-stage','play-stage','uniform0','uniform1','uniform2','uniform3','bella'].map(name=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='../'+name+'.webp?v=2'}))),fetch('beats.json').then(r=>r.json())]);menu()}catch{modal('舞台載入失敗','請重新載入素材。',[['重新載入',load]])}}
 const full=$('#full');full.hidden=!document.documentElement.requestFullscreen;full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{full.hidden=true}};load();
