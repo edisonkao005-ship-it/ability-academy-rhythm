@@ -1,17 +1,14 @@
-// One-shot samples from https://conte-de-fees.com/se/taiko (taiko_01 and taiko_07).
+// Shortened acoustic tom from https://tonejs.github.io/audio/drum-samples/acoustic-kit/tom1.mp3
 const sampleRoot = new URL('.',document.currentScript.src);
-const sampleData = ['ka.mp3','don.mp3'].map(name=>
-  fetch(new URL(name,sampleRoot)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
-let decodedDrums;
-const drumBuffers = [];
+const drumData = fetch(new URL('soft-drum.wav',sampleRoot))
+  .then(response=>response.ok?response.arrayBuffer():null).catch(()=>null);
+let decodingDrum, drumBuffer;
 function prepareSound(){
   try {
     sound ??= new AudioContext({latencyHint:'interactive'});
     if(sound.state==='suspended')sound.resume().catch(()=>{});
-    decodedDrums ??= sampleData.map(async (pending,i)=>{
-      const bytes=await pending;
-      if(bytes)drumBuffers[i]=await sound.decodeAudioData(bytes);
-    }).map(p=>p.catch(()=>{}));
+    decodingDrum ??= drumData.then(bytes=>bytes && sound.decodeAudioData(bytes))
+      .then(buffer=>{drumBuffer=buffer}).catch(()=>{});
   } catch {}
 }
 function tone(freq,end,at,length,volume,wave){
@@ -35,14 +32,22 @@ function characterCue(confirm){
     tone(784,880,at+.07,.16,.11,'sine');
   }else tone(880,700,at,.048,.10,'triangle');
 }
-function strikeDrum(k,big){
+const drumMixes = new Map([
+  ['original', {gain:.27, rate:.94}],
+  ['misunderstanding', {gain:.15, rate:1}],
+  ['kill-the-game', {gain:.20, rate:1.13}]
+]);
+const defaultDrumMix = {gain:.19, rate:1};
+function strikeDrum(k,big,trackId){
   prepareSound();
   if(!sound)return;
-  const buffer=drumBuffers[k];
-  if(!buffer){tone(k?170:1050,k?54:570,sound.currentTime,k?.20:.07,.46,'triangle');return}
+  const mix=drumMixes.get(trackId) || defaultDrumMix;
+  const volume=mix.gain*(big ? 1.16 : 1);
+  if(!drumBuffer){tone(k?150:164,k?100:110,sound.currentTime,.11,volume*.55,'sine');return}
   const source=sound.createBufferSource(),gain=sound.createGain();
-  source.buffer=buffer;
-  gain.gain.value=big?1.12:.88;
+  source.buffer=drumBuffer;
+  source.playbackRate.value=mix.rate*(k ? 1 : 1.11);
+  gain.gain.value=volume;
   source.connect(gain).connect(sound.destination);
   source.start();
 }
