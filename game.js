@@ -195,7 +195,7 @@ async function importSong(file){
 function durationLabel(v){const seconds=Math.floor(v);return Math.floor(seconds/60)+' 分 '+String(seconds%60).padStart(2,'0')+' 秒'}
 function playlist(){return [{id:'original',title:'Girls Help Girls',duration:168},...librarySongs.values()]}
 function songs(){
- mode='catalog';modal('選擇歌曲','<div id="songList"></div><p id="storageNote"></p>',[['返回選角',menu],['純聽歌',openPlayer],['＋ 加入新歌',pickSong]]);
+ mode='catalog';modal('選擇歌曲','<div id="songList"></div><p id="storageNote"></p>',[['返回選角',menu],['排行榜',()=>openAcademyLeaderboard(songs)],['純聽歌',openPlayer],['＋ 加入新歌',pickSong]]);
  $('#storageNote').textContent=storageNotice;
  for(const t of playlist()){
   const b=document.createElement('button');b.type='button';b.className='songRow';
@@ -204,7 +204,7 @@ function songs(){
  }
 }
 function best(){try{return Number(localStorage.getItem(scoreKey()))||0}catch{return 0}}
-function song(){mode='setup';modal(librarySongs.get(currentSong)?.title||'Girls Help Girls','<p>'+names[c]+'　·　'+durationLabel(librarySongs.get(currentSong)?.duration||168)+'</p><p>音符抵達金圈時擊鼓。藍色「咔」按 D／K，紅色「咚」按 F／J。</p><p>'+storageNotice+'</p><div class="levels"></div><p>此難度最高分　'+best().toLocaleString()+'</p>',[['更換歌曲',songs],['純聽歌',openPlayer],['開始演奏',start]]);levels.forEach((level,i)=>{let b=document.createElement('button');b.textContent=level;b.className=i===d?'chosen':'';b.onclick=()=>{d=i;song()};$('.levels').append(b)})}
+function song(){mode='setup';modal(librarySongs.get(currentSong)?.title||'Girls Help Girls','<p>'+names[c]+'　·　'+durationLabel(librarySongs.get(currentSong)?.duration||168)+'</p><p>音符抵達金圈時擊鼓。藍色「咔」按 D／K，紅色「咚」按 F／J。</p><p>'+storageNotice+'</p><div class="levels"></div><p>此難度最高分　'+best().toLocaleString()+'</p>',[['更換歌曲',songs],['排行榜',()=>openAcademyLeaderboard(song)],['純聽歌',openPlayer],['開始演奏',start]]);levels.forEach((level,i)=>{let b=document.createElement('button');b.textContent=level;b.className=i===d?'chosen':'';b.onclick=()=>{d=i;song()};$('.levels').append(b)})}
 function makeChart(){const gaps=[.84,.42,.20,0];let last=-2;return beats.filter(t=>{if(t-last<gaps[d])return false;last=t;return true}).map((t,i)=>({t,k:[1,1,0,1,0,0,1,0,1,1,0][i%11],big:(i+1)%12===0,done:false}))}
 function playControls(){resetControls();button('咔・藍鼓',0,505,575,359,e=>hit(0,e),false,true);button('咚・紅鼓',960,505,576,359,e=>hit(1,e),false,true);button('暫停',1376,144,125,46,pause,true)}
 async function start(){if(mode==='starting')return;notes=makeChart();score=combo=peak=perfect=good=miss=energy=pose=face=fxEnd=0;feedback='';pad=-1;audio.currentTime=0;prepareSound();await countIn()}
@@ -271,7 +271,7 @@ function draw(t=audio.currentTime){
  const progress=Number.isFinite(audio.duration)?Math.max(0,t)/audio.duration:0;g.fillStyle='#ffd17b';g.fillRect(0,858,1536*progress,5)
 }
 function loop(){if(mode!=='play')return;expire(audio.currentTime-.035);draw();raf=requestAnimationFrame(loop)}
-audio.onended=()=>{if(mode!=='play')return;mode='result';cancelAnimationFrame(raf);expire(Infinity);try{localStorage.setItem(scoreKey(),Math.max(best(),score))}catch{}modal('演奏結算','<p>'+names[c]+'　·　'+levels[d]+'</p><div class="summary"><span>總分<b>'+score.toLocaleString()+'</b></span><span>最大連段<b>'+peak+'</b></span><span>命中率<b>'+Math.round((perfect+good)/notes.length*100)+'%</b></span></div><p>完美 '+perfect+'　良好 '+good+'　錯過 '+miss+'</p>',[['更換歌曲',songs],['再玩一次',start]])};
+audio.onended=()=>{if(mode!=='play')return;mode='result';cancelAnimationFrame(raf);expire(Infinity);try{localStorage.setItem(scoreKey(),Math.max(best(),score))}catch{}recordAcademyScore();modal('演奏結算','<p>'+names[c]+'　·　'+levels[d]+'</p><div class="summary"><span>總分<b>'+score.toLocaleString()+'</b></span><span>最大連段<b>'+peak+'</b></span><span>命中率<b>'+Math.round((perfect+good)/notes.length*100)+'%</b></span></div><p>完美 '+perfect+'　良好 '+good+'　錯過 '+miss+'</p>',[['更換歌曲',songs],['排行榜',()=>openAcademyLeaderboard(menu)],['再玩一次',start]])};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});document.addEventListener('keydown',e=>{if(e.repeat)return;const key=e.key.toLowerCase();if(mode==='play'){if(key==='escape'||key===' ')pause();else if(['d','k'].includes(key))hit(0,e);else if(['f','j'].includes(key))hit(1,e);else return;e.preventDefault()}else if(mode==='menu'&&$('#shade').hidden){if(key==='arrowleft')select((c+names.length-1)%names.length);if(key==='arrowright')select((c+1)%names.length)}});
 async function load(){try{[assets,beats]=await Promise.all([Promise.all(['select','play','char0','char1','char2','char3','menu-stage','play-stage','uniform0','uniform1','uniform2','uniform3','bella','portrait-frame','portrait-faces'].map(name=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=name+'.webp?v=2'}))),fetch('beats.json').then(r=>r.json())]);originalBeats=beats;await restoreSongs();menu()}catch{modal('舞台載入失敗','請重新載入素材。',[['重新載入',load]])}}
 const full=$('#full');full.hidden=!document.documentElement.requestFullscreen;full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{full.hidden=true}};load();
