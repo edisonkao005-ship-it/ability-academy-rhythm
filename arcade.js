@@ -69,7 +69,7 @@ function impactFlash(ctx,x,age,kind){
   ctx.fillStyle=glow;ctx.fillRect(x-145,536,290,290);ctx.restore();
 }
 
-// Keep the song stopped while the lane approaches its starting position.
+// Unlock playback on the start tap, then keep it muted through the countdown.
 async function countIn(){
   const token=++request;
   const position=audio.currentTime;
@@ -97,9 +97,6 @@ async function countIn(){
     audio.muted=true;
     await audio.play();
     if(token!==request)return;
-    audio.pause();
-    audio.currentTime=position;
-    audio.muted=false;
   }catch{
     if(token===request){audio.muted=false;showPlaybackRetry()}
     return;
@@ -109,12 +106,11 @@ async function countIn(){
     if(token!==request)return;
     const remaining=end-now;
     if(remaining<=0){
+      audio.currentTime=position;
+      audio.muted=false;
       draw(position);
-      audio.play().then(()=>{
-        if(token!==request)return;
-        mode='play';
-        loop();
-      }).catch(()=>{if(token===request)showPlaybackRetry()});
+      mode='play';
+      loop();
       return;
     }
     paint(remaining);
