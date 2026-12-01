@@ -156,11 +156,12 @@ function onsetChart(buffer){
  }
  if(!notes.length)throw Error('音檔太短，無法建立譜面。');return notes;
 }
-function useSong(id){
+function selectTrack(id){
  const track=librarySongs.get(id);if(id!=='original'&&!track)return;
  if(id!==currentSong){audio.pause();const old=objectUrl;objectUrl=track?.file?URL.createObjectURL(track.file):'';audio.src=objectUrl||track?.src||originalAudio;if(old)URL.revokeObjectURL(old)}
- currentSong=id;beats=track?track.beats:originalBeats;song();
+ currentSong=id;beats=track?track.beats:originalBeats;
 }
+function useSong(id){selectTrack(id);song()}
 function pickSong(){
  const input=document.createElement('input');input.type='file';input.accept='audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac';
  input.onchange=()=>{const file=input.files[0];if(file)importSong(file)};input.click();
@@ -183,17 +184,18 @@ async function importSong(file){
  finally{importing=false;if(decoder)decoder.close().catch(()=>{})}
 }
 function durationLabel(v){const seconds=Math.floor(v);return Math.floor(seconds/60)+' 分 '+String(seconds%60).padStart(2,'0')+' 秒'}
+function playlist(){return [{id:'original',title:'Girls Help Girls',duration:168},...librarySongs.values()]}
 function songs(){
- mode='catalog';modal('選擇歌曲','<div id="songList"></div><p id="storageNote"></p>',[['返回選角',menu],['＋ 加入新歌',pickSong]]);
+ mode='catalog';modal('選擇歌曲','<div id="songList"></div><p id="storageNote"></p>',[['返回選角',menu],['純聽歌',openPlayer],['＋ 加入新歌',pickSong]]);
  $('#storageNote').textContent=storageNotice;
- for(const t of [{id:'original',title:'Girls Help Girls',duration:168},...librarySongs.values()]){
+ for(const t of playlist()){
   const b=document.createElement('button');b.type='button';b.className='songRow';
   const title=document.createElement('strong'),time=document.createElement('span');title.textContent=t.title;time.textContent=durationLabel(t.duration);
   b.append(title,time);b.onclick=()=>useSong(t.id);$('#songList').append(b);
  }
 }
 function best(){try{return Number(localStorage.getItem(scoreKey()))||0}catch{return 0}}
-function song(){mode='setup';modal(librarySongs.get(currentSong)?.title||'Girls Help Girls','<p>'+names[c]+'　·　'+durationLabel(librarySongs.get(currentSong)?.duration||168)+'</p><p>音符抵達金圈時擊鼓。藍色「咔」按 D／K，紅色「咚」按 F／J。</p><p>'+storageNotice+'</p><div class="levels"></div><p>此難度最高分　'+best().toLocaleString()+'</p>',[['更換歌曲',songs],['開始演奏',start]]);levels.forEach((level,i)=>{let b=document.createElement('button');b.textContent=level;b.className=i===d?'chosen':'';b.onclick=()=>{d=i;song()};$('.levels').append(b)})}
+function song(){mode='setup';modal(librarySongs.get(currentSong)?.title||'Girls Help Girls','<p>'+names[c]+'　·　'+durationLabel(librarySongs.get(currentSong)?.duration||168)+'</p><p>音符抵達金圈時擊鼓。藍色「咔」按 D／K，紅色「咚」按 F／J。</p><p>'+storageNotice+'</p><div class="levels"></div><p>此難度最高分　'+best().toLocaleString()+'</p>',[['更換歌曲',songs],['純聽歌',openPlayer],['開始演奏',start]]);levels.forEach((level,i)=>{let b=document.createElement('button');b.textContent=level;b.className=i===d?'chosen':'';b.onclick=()=>{d=i;song()};$('.levels').append(b)})}
 function makeChart(){const gaps=[.84,.42,.20,0];let last=-2;return beats.filter(t=>{if(t-last<gaps[d])return false;last=t;return true}).map((t,i)=>({t,k:[1,1,0,1,0,0,1,0,1,1,0][i%11],big:(i+1)%12===0,done:false}))}
 function playControls(){resetControls();button('咔・藍鼓',0,505,575,359,()=>hit(0),false,true);button('咚・紅鼓',960,505,576,359,()=>hit(1),false,true);button('暫停',1376,144,125,46,pause,true)}
 async function start(){if(mode==='starting')return;notes=makeChart();score=combo=peak=perfect=good=miss=energy=pose=face=fxEnd=0;feedback='';pad=-1;audio.currentTime=0;try{sound??=new AudioContext();sound.resume().catch(()=>{})}catch{}await begin()}
